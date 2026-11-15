@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PharmaTrace Verify</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='3' y='3' width='26' height='26' rx='7' fill='%232a78d6'/></svg>">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span id="logo"></span>PharmaTrace <small>Is my medicine safe?</small></div>
+    <div class="spacer"></div>
+    <span class="pill" id="net"><span class="dot"></span><span>read-only · no wallet needed</span></span>
+  </header>
+  <main class="verify-wrap">
+    <form class="lookup" id="lookup">
+      <input id="batch" inputmode="numeric" placeholder="Batch number from the package QR code" aria-label="Batch number">
+      <button class="btn" type="submit">Check</button>
+    </form>
+    <div id="result"><p class="empty">Scan the QR code on the package, or type the batch number.</p></div>
+  </main>
+  <script src="/vendor/ethers.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script type="module" src="verify.js"></script>
+</body>
+</html>
