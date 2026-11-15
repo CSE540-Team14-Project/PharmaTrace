@@ -1,1 +1,1 @@
-https://github.com/<your-org-or-user>/PharmaTrace
+https://github.com/CSE540-Team14-Project/PharmaTrace
