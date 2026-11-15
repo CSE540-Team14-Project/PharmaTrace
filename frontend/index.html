@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PharmaTrace Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='3' y='3' width='26' height='26' rx='7' fill='%232a78d6'/></svg>">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span id="logo"></span>PharmaTrace <small>cold-chain provenance</small></div>
+    <div class="spacer"></div>
+    <span class="pill" id="net"><span class="dot"></span><span>connecting…</span></span>
+    <span class="pill mono" id="block">block —</span>
+    <a class="pill" href="verify.html" target="_blank" rel="noopener">Consumer check ↗</a>
+  </header>
+
+  <main class="layout">
+    <!-- Who am I acting as? Each button is a real account holding that role on-chain. -->
+    <section class="col">
+      <div class="card">
+        <div class="card-head"><h3>Acting as</h3></div>
+        <div class="roles" id="roles"></div>
+        <div class="wallet-row">
+          <button class="btn ghost" id="mm">Connect MetaMask</button>
+          <span class="small muted" id="mm-note">Local demo uses the Hardhat node's unlocked accounts. MetaMask works too: import a test key.</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Contracts</h3></div>
+        <div id="contracts" class="small"></div>
+      </div>
+    </section>
+
+    <!-- Role-specific actions, the batch list and the selected batch. -->
+    <section class="col">
+      <div class="card">
+        <div class="card-head"><h2 id="actions-title">Actions</h2><span class="small muted" id="actions-sub"></span></div>
+        <div class="actions" id="actions"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Batches</h2><span class="small muted" id="batch-count"></span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Drug · Lot</th><th>Status</th><th>Holder</th><th>Pending</th><th>Regulator</th><th>Consumer</th></tr></thead>
+            <tbody id="batches"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card" id="detail"><p class="empty">Select a batch to see its custody trail and temperature history.</p></div>
+    </section>
+
+    <!-- Every contract event, newest first: the on-chain audit log. -->
+    <section class="col col-log">
+      <div class="card">
+        <div class="card-head"><h2>Audit log</h2><span class="small muted">contract events, live</span></div>
+        <ul class="log" id="log"></ul>
+      </div>
+    </section>
+  </main>
+  <div id="toasts" aria-live="polite"></div>
+
+  <script src="/vendor/ethers.js"></script>
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>
