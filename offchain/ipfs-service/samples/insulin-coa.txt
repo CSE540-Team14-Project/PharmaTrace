@@ -1,0 +1,9 @@
+CERTIFICATE OF ANALYSIS (sample, for demo only)
+Product:      Insulin Glargine 100 units/mL
+Lot:          LOT-2026-001
+Manufactured: 2026-11-01
+Expiry:       2027-11-01
+Storage:      2 C to 8 C, do not freeze
+Assay:        99.2% (spec 95.0-105.0%)
+Sterility:    Pass
+Released by:  QA, PharmaTrace Demo Labs
