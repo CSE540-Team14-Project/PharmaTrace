@@ -3,7 +3,21 @@
 **A blockchain-based cold chain provenance system for medicines**
 CSE 540 Engineering Blockchain Applications, Fall B 2026 · Team 14
 
-> Status: **Draft Smart Contract Design (Nov 1 milestone).** Contract interfaces, draft logic and comments are in place. Frontend, IoT simulator and IPFS service are scaffolded, not built yet.
+> Status: **Interim demo (Nov 15 milestone).** All four contracts work end to end on a local chain with 8 passing tests. A role-based dashboard, a consumer verification page, an IoT sensor simulator and a certificate hashing service are working. Amoy deployment, the full test suite and gas analysis are next.
+
+## Project status
+
+| | Item |
+|---|---|
+| ✅ Done | 4 contracts + interfaces: roles, batch registry with two-step custody, cold-chain monitor with automatic breach flag, regulator approve/recall, consumer check |
+| ✅ Done | 8 Hardhat tests (happy path, breach, recall, 4 access-control rules) |
+| ✅ Done | `scripts/demo.js`: narrated 4-scene stakeholder demo with gas and events |
+| ✅ Done | Dashboard (`frontend/index.html`): per-role actions as signed transactions, custody trail, temperature chart, live audit log |
+| ✅ Done | Consumer page (`frontend/verify.html`): no-wallet verdict with reasons and QR code |
+| ✅ Done | IoT simulator (Oracle) with normal/breach modes, payload hash anchored on-chain |
+| ✅ Done | Certificate hashing + tamper check (`offchain/ipfs-service`) |
+| 🔄 In progress | Pinata pinning with team JWT; MetaMask flow on Amoy |
+| ⏳ Next (by Dec 4) | Deploy to Polygon Amoy, full test suite + coverage, gas report and batched readings, IEEE report, final video |
 
 ---
 
@@ -25,7 +39,7 @@ Certificates and sensor payloads stay **off-chain** (IPFS via Pinata). Only thei
 ```mermaid
 flowchart LR
   subgraph Off-chain
-    UI[React app + ethers.js<br/>role dashboards, QR page]
+    UI[Web dApp + ethers.js<br/>role dashboard, QR page]
     IOT[Node.js IoT simulator<br/>Oracle wallet]
     IPFS[(IPFS / Pinata<br/>certificates, documents)]
   end
@@ -49,7 +63,7 @@ flowchart LR
 
 | Contract | Owner | Purpose |
 |---|---|---|
-| `RoleManager` | Shreeraj | OpenZeppelin `AccessControl`. Roles: Manufacturer, Distributor, Pharmacy, Regulator, Oracle. Regulator administers all roles. |
+| `RoleManager` | Yadnesh | OpenZeppelin `AccessControl`. Roles: Manufacturer, Distributor, Pharmacy, Regulator, Oracle. Regulator administers all roles. |
 | `BatchRegistry` | Shreeraj | Unique batch ID, owner, lifecycle status, two-step custody transfer, custody trail. |
 | `ColdChainMonitor` | Deep | Per-batch safe range, Oracle readings, automatic breach detection. |
 | `ComplianceRegistry` | Tanay | Regulator approve / recall, plus `verifyForConsumer()` for the QR page. |
@@ -127,8 +141,8 @@ Every state change emits an event for auditing (`BatchRegistered`, `BatchShipped
 | Hardhat + toolbox | ^2.22 / ^5 |
 | OpenZeppelin Contracts | ^5.0.2 |
 | Solidity | 0.8.24 |
-| MetaMask | any recent (frontend, later) |
-| Pinata account | for IPFS uploads (later) |
+| MetaMask | optional (local demo uses Hardhat accounts) |
+| Pinata account | optional, for IPFS pinning |
 
 ```bash
 git clone https://github.com/CSE540-Team14-Project/PharmaTrace
@@ -157,7 +171,20 @@ npm run deploy:amoy
 
 `scripts/deploy.js` deploys `RoleManager` → `BatchRegistry` → `ColdChainMonitor` → `ComplianceRegistry`, then calls `setModules()` once to link them. The deployer becomes the first Regulator.
 
-**Demo flow (target for Nov 15)**
+### Run the full demo locally (4 terminals)
+
+```bash
+npx hardhat node                                   # 1. local chain
+npm run deploy:local                               # 2. deploy + grant roles, writes deployment.json
+npm run demo                                       # 2. narrated scenes (DEMO_PAUSE=1 to step)
+npm run frontend                                   # 3. http://localhost:5173  (consumer page: /verify.html?batch=1)
+npm run simulate -- --batch 2 --mode breach        # 4. IoT sensor posting readings
+node offchain/ipfs-service/upload.js offchain/ipfs-service/samples/insulin-coa.txt   # certificate hash
+```
+
+Re-running `npm run deploy:local` starts with fresh contracts; reload the dashboard after it.
+
+**Demo flow**
 
 1. Regulator grants roles to Manufacturer, Distributor, Pharmacy and Oracle wallets.
 2. Manufacturer registers a batch and sets its safe range (2.0 to 8.0 C).
@@ -172,11 +199,12 @@ npm run deploy:amoy
 contracts/
   RoleManager.sol  BatchRegistry.sol  ColdChainMonitor.sol  ComplianceRegistry.sol
   interfaces/      IRoleManager.sol  IBatchRegistry.sol  IColdChainMonitor.sol  IComplianceRegistry.sol
-scripts/deploy.js          deploy + wiring
-test/flow.test.js          draft smoke tests (full suite coming)
-frontend/                  React app (placeholder)
-offchain/iot-simulator/    Node.js sensor simulator (placeholder)
-offchain/ipfs-service/     Pinata upload service (placeholder)
+scripts/deploy.js          deploy + wiring + demo roles, writes deployment.json
+scripts/demo.js            narrated stakeholder demo
+test/flow.test.js          8 tests (full suite coming)
+frontend/                  dashboard + consumer page (HTML, ethers.js, no build)
+offchain/iot-simulator/    Oracle sensor simulator
+offchain/ipfs-service/     certificate hash, tamper check, Pinata pinning
 docs/design-notes.md       design decisions and open questions
 ```
 
@@ -193,19 +221,21 @@ docs/design-notes.md       design decisions and open questions
 
 | Date | Milestone |
 |---|---|
-| Nov 1 | Draft contract design (this repo) |
-| Nov 15 | Interim demo: one working flow end to end |
+| Nov 1 | Draft contract design ✅ |
+| Nov 15 | Interim demo: full flow end to end ✅ |
 | Dec 4 | Full tests, gas report, IEEE report, final recording |
 
 ## 8. Team 14
 
-| Member | Role |
+Every member owns a blockchain development task.
+
+| Member | Development task |
 |---|---|
-| Shreeraj Vijay Bhamare | Project Lead, Smart Contract Lead |
-| Aarya Umesh Bhutkar | Frontend Lead |
-| Deep Nayak | Off-Chain Integration Lead |
-| Tanay Amit Parikh | Testing and Security Lead |
-| Yadnesh Surendra Deshpande | Documentation and Demo Lead |
+| Shreeraj Vijay Bhamare | `BatchRegistry` contract: custody state machine, two-step transfer, module wiring; demo script |
+| Aarya Umesh Bhutkar | dApp contract integration: ethers.js/MetaMask signing, role dashboard, consumer `verifyForConsumer` page |
+| Deep Nayak | `ColdChainMonitor` contract + IoT Oracle simulator and IPFS certificate hashing |
+| Tanay Amit Parikh | `ComplianceRegistry` contract + Hardhat test suite, access-control and security checks |
+| Yadnesh Surendra Deshpande | `RoleManager` contract + deployment scripts, Polygon Amoy deployment and gas analysis |
 
 All code goes through a pull request approved by at least one other member.
 
