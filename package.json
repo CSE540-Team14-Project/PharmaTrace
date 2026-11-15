@@ -8,7 +8,10 @@
     "test": "hardhat test",
     "node": "hardhat node",
     "deploy:local": "hardhat run scripts/deploy.js --network localhost",
-    "deploy:amoy": "hardhat run scripts/deploy.js --network amoy"
+    "deploy:amoy": "hardhat run scripts/deploy.js --network amoy",
+    "demo": "hardhat run scripts/demo.js --network localhost",
+    "simulate": "node offchain/iot-simulator/simulator.js",
+    "frontend": "node frontend/server.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
