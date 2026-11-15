@@ -157,6 +157,9 @@ contract BatchRegistry is IBatchRegistry {
         Batch storage b = _batches[batchId];
         if (b.status == Status.Recalled) return;            // recall is the strongest flag
         if (b.status == Status.Compromised && s == Status.Compromised) return;
+        // Once dispensed the package is with the patient; a late sensor reading
+        // must not rewrite its history. A Regulator recall still applies.
+        if (b.status == Status.Dispensed && s == Status.Compromised) return;
         b.status = s;
         b.pendingRecipient = address(0);
         _trail[batchId].push(CustodyRecord(b.currentHolder, b.currentHolder, s, uint64(block.timestamp)));

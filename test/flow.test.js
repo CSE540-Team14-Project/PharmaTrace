@@ -44,6 +44,30 @@ describe("PharmaTrace draft flow", () => {
     expect((await compliance.verifyForConsumer(1)).safe).to.equal(false);
   });
 
+  it("late out-of-range reading does not change a dispensed batch", async () => {
+    await registry.connect(mfr).shipBatch(1, pharm.address);
+    await registry.connect(pharm).acceptCustody(1);
+    await registry.connect(pharm).markDispensed(1);
+    await monitor.connect(oracle).recordReading(1, 120, 1, ethers.id("p"));
+    expect((await registry.getBatch(1)).status).to.equal(4); // still Dispensed
+  });
+
+  it("rejects readings from non-oracle accounts", async () => {
+    await expect(monitor.connect(dist).recordReading(1, 50, 1, ethers.id("p")))
+      .to.be.revertedWithCustomError(monitor, "NotAuthorized");
+  });
+
+  it("only a Manufacturer can register a batch", async () => {
+    await expect(registry.connect(dist).registerBatch("X", "L", 0, ethers.ZeroHash, ""))
+      .to.be.revertedWithCustomError(registry, "NotAuthorized");
+  });
+
+  it("only the named recipient can accept custody", async () => {
+    await registry.connect(mfr).shipBatch(1, dist.address);
+    await expect(registry.connect(pharm).acceptCustody(1))
+      .to.be.revertedWithCustomError(registry, "NotAuthorized");
+  });
+
   it("recall freezes batch", async () => {
     await compliance.recallBatch(1, "contamination", ethers.id("r"));
     await expect(registry.connect(mfr).shipBatch(1, dist.address)).to.be.revertedWithCustomError(registry, "BadStatus");
