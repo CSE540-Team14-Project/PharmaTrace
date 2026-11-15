@@ -5,3 +5,4 @@ cache/
 coverage/
 .DS_Store
 deployment.json
+offchain/iot-simulator/payloads/
