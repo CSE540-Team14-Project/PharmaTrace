@@ -210,6 +210,44 @@ node offchain/ipfs-service/upload.js offchain/ipfs-service/samples/insulin-coa.t
 
 Re-running `npm run deploy:local` starts with fresh contracts; reload the dashboard after it.
 
+## Testing, coverage and gas
+
+52 tests in `test/` (one file per contract plus an end-to-end flow), sharing a fixture that deploys and wires all contracts. They cover every custom error, every event, boundary temperatures (exactly min and max are safe), clock skew, duplicate lots, recall vs. breach precedence, expiry, and custody edge cases.
+
+| Contract | Statements | Branches | Functions | Lines |
+|---|---|---|---|---|
+| BatchRegistry | 98.2% | 87.8% | 100% | 100% |
+| ColdChainMonitor | 100% | 100% | 100% | 100% |
+| ComplianceRegistry | 100% | 100% | 100% | 100% |
+| RoleManager | 100% | 100% | 100% | 100% |
+| **All** | **99.1%** | **91.9%** | **100%** | **100%** |
+
+Gas (Solidity 0.8.24, optimizer 200 runs), from `npm run gas`:
+
+| Action | Gas |
+|---|---|
+| Deploy all 4 contracts + wiring + 4 role grants | 4,867,547 |
+| `registerBatch` | ~290,900 |
+| `setTempRange` | ~71,700 |
+| `approveBatch` | ~122,100 |
+| `shipBatch` / `acceptCustody` | ~91,400 / 86,200 |
+| `logStorage` / `markDispensed` | ~85,100 / 89,400 |
+| `recordReading` (normal, after the first) | ~82,500 |
+| `recordReading` (breach, flags batch) | ~191,500 |
+| `recallBatch` | ~154,000 to 205,000 |
+| `verifyForConsumer` | 0 (view call) |
+
+A full happy-path life cycle (register, range, approve, two hand-offs, storage, three readings, dispense) costs about 1.3M gas.
+
+**Demo flow**
+
+1. Regulator grants roles to Manufacturer, Distributor, Pharmacy and Oracle wallets.
+2. Manufacturer registers a batch and sets its safe range (2.0 to 8.0 C).
+3. Regulator approves the batch.
+4. Manufacturer ships → Distributor accepts and logs storage → ships → Pharmacy accepts.
+5. Oracle posts normal readings, then one out-of-range reading → batch becomes `Compromised`.
+6. Consumer scans QR → page shows **unsafe**.
+
 ## 5. Repository layout
 
 ```
