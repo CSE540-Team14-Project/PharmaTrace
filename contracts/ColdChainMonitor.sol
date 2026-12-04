@@ -23,6 +23,11 @@ contract ColdChainMonitor is IColdChainMonitor {
     error InvalidRange();
     error RangeNotSet();
     error RangeAlreadySet();
+    error InvalidTimestamp();
+
+    /// @dev A reading may be stamped at most this far ahead of the block time
+    ///      (sensor and chain clocks drift slightly); anything later is rejected.
+    uint64 public constant MAX_CLOCK_SKEW = 5 minutes;
 
     constructor(address roleManager, address batchRegistry) {
         roles = IRoleManager(roleManager);
@@ -43,6 +48,7 @@ contract ColdChainMonitor is IColdChainMonitor {
         if (!roles.hasRole(roles.ORACLE_ROLE(), msg.sender)) revert NotAuthorized();
         TempRange memory r = _ranges[batchId];
         if (!r.set) revert RangeNotSet();
+        if (timestamp == 0 || timestamp > block.timestamp + MAX_CLOCK_SKEW) revert InvalidTimestamp();
 
         _readings[batchId].push(Reading(temperature, timestamp, payloadHash));
         emit ReadingRecorded(batchId, temperature, timestamp);
