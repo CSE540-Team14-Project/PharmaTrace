@@ -17,6 +17,9 @@ contract ComplianceRegistry is IComplianceRegistry {
     mapping(uint256 => ComplianceRecord) private _records;
 
     error NotAuthorized();
+    error AlreadyRecalled();
+    error AlreadyApproved();
+    error NotApprovable(IBatchRegistry.Status status);
 
     constructor(address roleManager, address batchRegistry) {
         roles = IRoleManager(roleManager);
@@ -29,10 +32,14 @@ contract ComplianceRegistry is IComplianceRegistry {
     }
 
     /// @notice Regulator signs off a batch (report hash points to IPFS document).
+    /// @dev A batch already flagged Compromised cannot be approved: the consumer
+    ///      check would hide it anyway, and an approval on record would be misleading.
     function approveBatch(uint256 batchId, bytes32 reportHash) external onlyRegulator {
-        registry.getBatch(batchId); // reverts if batch does not exist
+        IBatchRegistry.Batch memory b = registry.getBatch(batchId); // reverts UnknownBatch
         ComplianceRecord storage r = _records[batchId];
-        require(!r.recalled, "already recalled");
+        if (r.recalled) revert AlreadyRecalled();
+        if (r.approved) revert AlreadyApproved();
+        if (b.status == IBatchRegistry.Status.Compromised) revert NotApprovable(b.status);
         r.approved = true;
         r.reportHash = reportHash;
         r.updatedAt = uint64(block.timestamp);
