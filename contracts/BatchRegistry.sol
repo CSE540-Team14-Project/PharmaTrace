@@ -125,6 +125,7 @@ contract BatchRegistry is IBatchRegistry {
     {
         Batch storage b = _batches[batchId];
         if (b.status == Status.Shipped) revert BadStatus(b.status);
+        if (to == msg.sender) revert BadRecipient();
         if (!(roles.hasRole(roles.DISTRIBUTOR_ROLE(), to) || roles.hasRole(roles.PHARMACY_ROLE(), to))) revert BadRecipient();
         b.pendingRecipient = to;
         b.status = Status.Shipped;
@@ -151,6 +152,7 @@ contract BatchRegistry is IBatchRegistry {
     {
         Batch storage b = _batches[batchId];
         if (b.status != Status.Received) revert BadStatus(b.status);
+        if (bytes(location).length == 0) revert EmptyField();
         b.status = Status.Stored;
         _trail[batchId].push(CustodyRecord(msg.sender, msg.sender, Status.Stored, uint64(block.timestamp)));
         emit BatchStored(batchId, msg.sender, location);
