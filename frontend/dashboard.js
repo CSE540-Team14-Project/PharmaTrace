@@ -53,7 +53,11 @@ async function selectRole(role) {
   state.role = role;
   state.mm = false;
   state.me = dep.accounts[role];
-  state.signer = await provider.getSigner(state.me); // unlocked account on the local node
+  // Locally the Hardhat node holds every role's key. On a public testnet it does
+  // not, so the buttons only preview a role and signing goes through MetaMask.
+  const local = dep.network === "localhost" || dep.network === "hardhat";
+  state.signer = local ? await provider.getSigner(state.me) : null;
+  if (!local) toast(`Previewing ${role}`, "On a public testnet, connect MetaMask with this role's wallet to send transactions.");
   document.querySelectorAll(".role-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.role === role)));
   document.getElementById("mm").textContent = "Connect MetaMask";
   renderActions();
@@ -267,6 +271,7 @@ async function submit(action, ai, btn) {
   const v = {};
   wrap.querySelectorAll(`[data-key^="${ai}."]`).forEach((i) => (v[i.dataset.key.split(".")[1]] = i.value));
   if (v.batch) v.batch = Number(v.batch);
+  if (!state.signer) return toast("No signer", "Connect MetaMask to send transactions on this network.", true);
   btn.disabled = true;
   try {
     const tx = await action.run(contractsFor(state.signer), v);
