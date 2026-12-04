@@ -13,6 +13,8 @@ import {IRoleManager} from "./interfaces/IRoleManager.sol";
 ///      4. Compromised / Recalled / Dispensed batches are frozen: no more custody moves.
 ///      5. ColdChainMonitor and ComplianceRegistry are the only contracts that may
 ///         force Compromised / Recalled (wired once by the Regulator via setModules).
+///      6. Inputs are validated: non-empty names, future expiry and a non-zero
+///         certificate hash.
 ///      Every state change emits an event and appends to the custody trail.
 ///      All failures use custom errors (cheaper than revert strings, and the
 ///      frontend decodes them by name).
@@ -32,6 +34,9 @@ contract BatchRegistry is IBatchRegistry {
     error BadRecipient();
     error AlreadyWired();
     error ZeroAddress();
+    error EmptyField();
+    error InvalidExpiry();
+    error InvalidCertificate();
 
     /// @notice Emitted once when the Regulator links the two module contracts.
     event ModulesSet(address indexed monitor, address indexed compliance);
@@ -72,6 +77,8 @@ contract BatchRegistry is IBatchRegistry {
 
     // ------------------------------------------------------------- manufacturer
     /// @notice Create a batch. Caller becomes manufacturer and first holder. Status = Created.
+    /// @dev Reverts EmptyField, InvalidExpiry (not in the future), InvalidCertificate
+    ///      (zero hash).
     function registerBatch(
         string calldata drugName,
         string calldata lotNumber,
@@ -79,6 +86,10 @@ contract BatchRegistry is IBatchRegistry {
         bytes32 certificateHash,
         string calldata ipfsCid
     ) external onlyRole(roles.MANUFACTURER_ROLE()) returns (uint256 batchId) {
+        if (bytes(drugName).length == 0 || bytes(lotNumber).length == 0) revert EmptyField();
+        if (expiryDate <= block.timestamp) revert InvalidExpiry();
+        if (certificateHash == bytes32(0)) revert InvalidCertificate();
+
         batchId = _nextId++;
         _batches[batchId] = Batch({
             id: batchId, drugName: drugName, lotNumber: lotNumber, expiryDate: expiryDate,
@@ -95,6 +106,7 @@ contract BatchRegistry is IBatchRegistry {
         external exists(batchId) onlyHolder(batchId)
     {
         if (msg.sender != _batches[batchId].manufacturer) revert NotAuthorized();
+        if (certificateHash == bytes32(0)) revert InvalidCertificate();
         _batches[batchId].certificateHash = certificateHash;
         emit CertificateAttached(batchId, certificateHash, ipfsCid);
     }
