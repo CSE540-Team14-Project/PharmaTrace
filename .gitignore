@@ -7,3 +7,4 @@ coverage/
 deployment.json
 offchain/iot-simulator/payloads/
 presentation/
+coverage.json

@@ -11,7 +11,9 @@
     "deploy:amoy": "hardhat run scripts/deploy.js --network amoy",
     "demo": "hardhat run scripts/demo.js --network localhost",
     "simulate": "node offchain/iot-simulator/simulator.js",
-    "frontend": "node frontend/server.js"
+    "frontend": "node frontend/server.js",
+    "gas": "REPORT_GAS=true hardhat test",
+    "coverage": "hardhat coverage"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
