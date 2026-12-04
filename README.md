@@ -3,21 +3,23 @@
 **A blockchain-based cold chain provenance system for medicines**
 CSE 540 Engineering Blockchain Applications, Fall B 2026 · Team 14
 
-> Status: **Interim demo (Nov 15 milestone).** All four contracts work end to end on a local chain with 8 passing tests. A role-based dashboard, a consumer verification page, an IoT sensor simulator and a certificate hashing service are working. Amoy deployment, the full test suite and gas analysis are next.
+> Status: **Final submission (Dec 4, 2026).** Four contracts with role-based access, input validation and custom errors; 52 tests with 100% line coverage; a role dashboard, a public consumer verification page, an IoT oracle simulator and certificate hashing, all working end to end.
 
 ## Project status
 
 | | Item |
 |---|---|
 | ✅ Done | 4 contracts + interfaces: roles, batch registry with two-step custody, cold-chain monitor with automatic breach flag, regulator approve/recall, consumer check |
-| ✅ Done | 8 Hardhat tests (happy path, breach, recall, 4 access-control rules) |
-| ✅ Done | `scripts/demo.js`: narrated 4-scene stakeholder demo with gas and events |
+| ✅ Done | Input validation and typed custom errors on every write (empty fields, past expiry, zero hashes, duplicate lots, self-shipping, future-dated readings, double approval/recall) |
+| ✅ Done | 52 Hardhat tests, 100% line and function coverage, 91.9% branch coverage ([details](#testing-coverage-and-gas)) |
+| ✅ Done | Gas report for every function and deployment ([`docs/gas-report.txt`](docs/gas-report.txt)) |
 | ✅ Done | Dashboard (`frontend/index.html`): per-role actions as signed transactions, custody trail, temperature chart, live audit log |
 | ✅ Done | Consumer page (`frontend/verify.html`): no-wallet verdict with reasons and QR code |
 | ✅ Done | IoT simulator (Oracle) with normal/breach modes, payload hash anchored on-chain |
 | ✅ Done | Certificate hashing + tamper check (`offchain/ipfs-service`) |
-| 🔄 In progress | Pinata pinning with team JWT; MetaMask flow on Amoy |
-| ⏳ Next (by Dec 4) | Deploy to Polygon Amoy, full test suite + coverage, gas report and batched readings, IEEE report, final video |
+| ✅ Done | Scripts to deploy and run the full demo on Polygon Amoy (`npm run deploy:amoy`, `npm run demo:amoy`) |
+| ⚠️ Limited | Pinata pinning is implemented but needs a team `PINATA_JWT`; without it the file is hashed only |
+| ⏭️ Future | Batched readings, regulator review of false breaches, signed sensor data, mainnet deployment |
 
 ---
 
@@ -131,7 +133,25 @@ recallBatch(uint256 batchId, string reason, bytes32 reportHash)
 verifyForConsumer(uint256 batchId) returns (bool exists, bool safe, uint8 status)
 ```
 
-Every state change emits an event for auditing (`BatchRegistered`, `BatchShipped`, `CustodyAccepted`, `BreachDetected`, `BatchRecalled`, ...).
+Every state change emits an event for auditing (`BatchRegistered`, `BatchShipped`, `CustodyAccepted`, `BreachDetected`, `BatchRecalled`, `StatusForced`, `ModulesSet`, ...).
+
+### Validation and errors
+
+Every failure is a named custom error, which costs less gas than a revert string and lets the dashboard show the reason.
+
+| Contract | Error | When |
+|---|---|---|
+| all | `NotAuthorized` | caller lacks the role, is not the holder / named recipient / batch manufacturer, or is not the wired module |
+| `BatchRegistry` | `UnknownBatch` | batch id does not exist |
+| | `BadStatus(status)` | action not allowed in the current state (e.g. ship a `Compromised` batch) |
+| | `BadRecipient` | recipient is not a Distributor/Pharmacy, or is the sender |
+| | `EmptyField`, `InvalidExpiry`, `InvalidCertificate` | empty drug/lot/location, expiry not in the future, zero certificate hash |
+| | `DuplicateLot` | same manufacturer registers the same lot number twice |
+| | `AlreadyWired`, `ZeroAddress` | `setModules` called twice or with a zero address |
+| `ColdChainMonitor` | `InvalidRange`, `RangeAlreadySet`, `RangeNotSet` | min >= max, range set twice, reading before a range exists |
+| | `InvalidTimestamp` | reading stamped 0 or more than 5 minutes ahead of the block |
+| `ComplianceRegistry` | `AlreadyApproved`, `AlreadyRecalled`, `NotApprovable(status)`, `EmptyReason` | double approval/recall, approving a compromised batch, recall without a reason |
+| `RoleManager` | `ZeroAddress`, `AccessControlUnauthorizedAccount` | zero regulator at deploy, non-admin granting roles |
 
 ## 3. Dependencies and setup
 
@@ -150,7 +170,9 @@ cd PharmaTrace
 npm install
 cp .env.example .env        # only needed for Amoy
 npx hardhat compile
-npx hardhat test
+npm test                    # 52 tests
+npm run coverage            # solidity-coverage report
+npm run gas                 # writes docs/gas-report.txt
 ```
 
 ## 4. How to use / deploy
@@ -164,12 +186,16 @@ npm run deploy:local                              # terminal 2, prints 4 address
 
 **Polygon Amoy testnet** (chain id 80002)
 
+1. Create a new MetaMask wallet used only for testing and get about 0.35 test POL from a faucet (e.g. [QuickNode](https://faucet.quicknode.com/polygon/amoy) or [Alchemy](https://www.alchemy.com/faucets/polygon-amoy)).
+2. In `.env` set `AMOY_RPC_URL=https://rpc-amoy.polygon.technology` and `DEPLOYER_PRIVATE_KEY=0x...` (git-ignored).
+3. Deploy and run the demo on the testnet:
+
 ```bash
-# fill AMOY_RPC_URL and DEPLOYER_PRIVATE_KEY in .env (use a testnet-only wallet)
-npm run deploy:amoy
+npm run deploy:amoy     # deploys, wires, grants roles, funds role wallets, writes deployments/amoy.json
+npm run demo:amoy       # runs the 4 demo scenes on Amoy, writes deployments/amoy-demo.json (tx hashes)
 ```
 
-`scripts/deploy.js` deploys `RoleManager` → `BatchRegistry` → `ColdChainMonitor` → `ComplianceRegistry`, then calls `setModules()` once to link them. The deployer becomes the first Regulator.
+`scripts/deploy.js` deploys `RoleManager` → `BatchRegistry` → `ColdChainMonitor` → `ComplianceRegistry`, then calls `setModules()` once to link them. The deployer becomes the first Regulator. On Amoy the other four roles use wallets derived from the deployer key (`scripts/accounts.js`), because custody needs distinct accounts. The consumer page works against Amoy read-only; dashboard transactions on Amoy are signed with MetaMask.
 
 ### Run the full demo locally (4 terminals)
 
@@ -184,15 +210,6 @@ node offchain/ipfs-service/upload.js offchain/ipfs-service/samples/insulin-coa.t
 
 Re-running `npm run deploy:local` starts with fresh contracts; reload the dashboard after it.
 
-**Demo flow**
-
-1. Regulator grants roles to Manufacturer, Distributor, Pharmacy and Oracle wallets.
-2. Manufacturer registers a batch and sets its safe range (2.0 to 8.0 C).
-3. Regulator approves the batch.
-4. Manufacturer ships → Distributor accepts and logs storage → ships → Pharmacy accepts.
-5. Oracle posts normal readings, then one out-of-range reading → batch becomes `Compromised`.
-6. Consumer scans QR → page shows **unsafe**.
-
 ## 5. Repository layout
 
 ```
@@ -201,11 +218,14 @@ contracts/
   interfaces/      IRoleManager.sol  IBatchRegistry.sol  IColdChainMonitor.sol  IComplianceRegistry.sol
 scripts/deploy.js          deploy + wiring + demo roles, writes deployment.json
 scripts/demo.js            narrated stakeholder demo
-test/flow.test.js          8 tests (full suite coming)
+scripts/accounts.js        one signer per role (local accounts or derived testnet wallets)
+test/                      52 tests: one file per contract + end-to-end flow, shared fixture
+docs/gas-report.txt        gas per function and deployment
+deployments/               public testnet addresses and demo transaction hashes
 frontend/                  dashboard + consumer page (HTML, ethers.js, no build)
 offchain/iot-simulator/    Oracle sensor simulator
 offchain/ipfs-service/     certificate hash, tamper check, Pinata pinning
-docs/design-notes.md       design decisions and open questions
+docs/design-notes.md       design decisions, resolved questions and known limits
 ```
 
 ## 6. Design decisions (short)
@@ -223,7 +243,7 @@ docs/design-notes.md       design decisions and open questions
 |---|---|
 | Nov 1 | Draft contract design ✅ |
 | Nov 15 | Interim demo: full flow end to end ✅ |
-| Dec 4 | Full tests, gas report, IEEE report, final recording |
+| Dec 4 | Hardened contracts, 52 tests, gas report, IEEE report, final recording ✅ |
 
 ## 8. Team 14
 
@@ -237,9 +257,6 @@ Every member owns a blockchain development task.
 | Tanay Amit Parikh | `ComplianceRegistry` contract + Hardhat test suite, access-control and security checks |
 | Yadnesh Surendra Deshpande | `RoleManager` contract + deployment scripts, Polygon Amoy deployment and gas analysis |
 
-All code goes through a pull request approved by at least one other member.
-
 ## License
 
 MIT
-# PharmaTrace
