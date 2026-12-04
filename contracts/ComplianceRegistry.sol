@@ -20,6 +20,7 @@ contract ComplianceRegistry is IComplianceRegistry {
     error AlreadyRecalled();
     error AlreadyApproved();
     error NotApprovable(IBatchRegistry.Status status);
+    error EmptyReason();
 
     constructor(address roleManager, address batchRegistry) {
         roles = IRoleManager(roleManager);
@@ -48,8 +49,10 @@ contract ComplianceRegistry is IComplianceRegistry {
 
     /// @notice Regulator recalls a batch. Permanent. Batch is frozen in BatchRegistry.
     function recallBatch(uint256 batchId, string calldata reason, bytes32 reportHash) external onlyRegulator {
-        registry.getBatch(batchId);
+        registry.getBatch(batchId); // reverts UnknownBatch
+        if (bytes(reason).length == 0) revert EmptyReason();
         ComplianceRecord storage r = _records[batchId];
+        if (r.recalled) revert AlreadyRecalled();
         r.recalled = true;
         r.approved = false;
         r.reason = reason;
