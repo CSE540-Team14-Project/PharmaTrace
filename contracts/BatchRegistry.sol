@@ -13,8 +13,9 @@ import {IRoleManager} from "./interfaces/IRoleManager.sol";
 ///      4. Compromised / Recalled / Dispensed batches are frozen: no more custody moves.
 ///      5. ColdChainMonitor and ComplianceRegistry are the only contracts that may
 ///         force Compromised / Recalled (wired once by the Regulator via setModules).
-///      6. Inputs are validated: non-empty names, future expiry and a non-zero
-///         certificate hash.
+///      6. Inputs are validated: non-empty names, future expiry, non-zero certificate
+///         hash, and a lot number can be registered only once per manufacturer, so a
+///         copied label cannot be registered as a second "genuine" batch.
 ///      Every state change emits an event and appends to the custody trail.
 ///      All failures use custom errors (cheaper than revert strings, and the
 ///      frontend decodes them by name).
@@ -27,6 +28,8 @@ contract BatchRegistry is IBatchRegistry {
     uint256 private _nextId = 1;
     mapping(uint256 => Batch) private _batches;
     mapping(uint256 => CustodyRecord[]) private _trail;
+    /// @dev keccak256(manufacturer, lotNumber) => already registered.
+    mapping(bytes32 => bool) private _lotUsed;
 
     error NotAuthorized();
     error UnknownBatch();
@@ -37,6 +40,7 @@ contract BatchRegistry is IBatchRegistry {
     error EmptyField();
     error InvalidExpiry();
     error InvalidCertificate();
+    error DuplicateLot();
 
     /// @notice Emitted once when the Regulator links the two module contracts.
     event ModulesSet(address indexed monitor, address indexed compliance);
@@ -78,7 +82,7 @@ contract BatchRegistry is IBatchRegistry {
     // ------------------------------------------------------------- manufacturer
     /// @notice Create a batch. Caller becomes manufacturer and first holder. Status = Created.
     /// @dev Reverts EmptyField, InvalidExpiry (not in the future), InvalidCertificate
-    ///      (zero hash).
+    ///      (zero hash) or DuplicateLot (same manufacturer + lot registered before).
     function registerBatch(
         string calldata drugName,
         string calldata lotNumber,
@@ -89,6 +93,9 @@ contract BatchRegistry is IBatchRegistry {
         if (bytes(drugName).length == 0 || bytes(lotNumber).length == 0) revert EmptyField();
         if (expiryDate <= block.timestamp) revert InvalidExpiry();
         if (certificateHash == bytes32(0)) revert InvalidCertificate();
+        bytes32 lotKey = keccak256(abi.encode(msg.sender, lotNumber));
+        if (_lotUsed[lotKey]) revert DuplicateLot();
+        _lotUsed[lotKey] = true;
 
         batchId = _nextId++;
         _batches[batchId] = Batch({
