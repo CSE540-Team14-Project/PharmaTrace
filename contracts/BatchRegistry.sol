@@ -14,6 +14,8 @@ import {IRoleManager} from "./interfaces/IRoleManager.sol";
 ///      5. ColdChainMonitor and ComplianceRegistry are the only contracts that may
 ///         force Compromised / Recalled (wired once by the Regulator via setModules).
 ///      Every state change emits an event and appends to the custody trail.
+///      All failures use custom errors (cheaper than revert strings, and the
+///      frontend decodes them by name).
 contract BatchRegistry is IBatchRegistry {
     IRoleManager public immutable roles;
 
@@ -29,6 +31,10 @@ contract BatchRegistry is IBatchRegistry {
     error BadStatus(Status current);
     error BadRecipient();
     error AlreadyWired();
+    error ZeroAddress();
+
+    /// @notice Emitted once when the Regulator links the two module contracts.
+    event ModulesSet(address indexed monitor, address indexed compliance);
 
     constructor(address roleManager) {
         roles = IRoleManager(roleManager);
@@ -58,8 +64,10 @@ contract BatchRegistry is IBatchRegistry {
     /// @notice One-time link to the other two contracts. Regulator only.
     function setModules(address monitor, address compliance) external onlyRole(roles.REGULATOR_ROLE()) {
         if (coldChainMonitor != address(0)) revert AlreadyWired();
+        if (monitor == address(0) || compliance == address(0)) revert ZeroAddress();
         coldChainMonitor = monitor;
         complianceRegistry = compliance;
+        emit ModulesSet(monitor, compliance);
     }
 
     // ------------------------------------------------------------- manufacturer
@@ -86,7 +94,7 @@ contract BatchRegistry is IBatchRegistry {
     function attachCertificate(uint256 batchId, bytes32 certificateHash, string calldata ipfsCid)
         external exists(batchId) onlyHolder(batchId)
     {
-        require(msg.sender == _batches[batchId].manufacturer, "manufacturer only");
+        if (msg.sender != _batches[batchId].manufacturer) revert NotAuthorized();
         _batches[batchId].certificateHash = certificateHash;
         emit CertificateAttached(batchId, certificateHash, ipfsCid);
     }
