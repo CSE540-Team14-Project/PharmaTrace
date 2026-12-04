@@ -13,12 +13,14 @@ const path = require("path");
 const readline = require("readline");
 const hre = require("hardhat");
 const { ethers } = hre;
+const { isLocal, roleSigners } = require("./accounts");
 
 const STATUS = ["Created", "Shipped", "Received", "Stored", "Dispensed", "Compromised", "Recalled"];
 const C = { dim: "\x1b[2m", bold: "\x1b[1m", red: "\x1b[31m", green: "\x1b[32m", yellow: "\x1b[33m", cyan: "\x1b[36m", magenta: "\x1b[35m", reset: "\x1b[0m" };
 const ACTOR_COLOR = { Regulator: C.magenta, Manufacturer: C.cyan, Distributor: C.yellow, Pharmacy: C.green, Oracle: C.dim, Consumer: C.bold };
 
 let contracts, signers, ifaces;
+const txLog = []; // every confirmed transaction, saved on testnets for the report
 
 function scene(title) {
   console.log(`\n${C.bold}━━ ${title} ${"━".repeat(Math.max(0, 66 - title.length))}${C.reset}`);
@@ -65,6 +67,7 @@ async function tx(actor, label, fn) {
   const contractsAs = connectAll(signers[actor]);
   const sent = await fn(contractsAs);
   const receipt = await sent.wait();
+  txLog.push({ actor, action: label, hash: receipt.hash, block: receipt.blockNumber, gasUsed: Number(receipt.gasUsed) });
   say(actor, `${label}  ${C.dim}tx ${receipt.hash.slice(0, 10)}…  gas ${receipt.gasUsed}${C.reset}`);
   for (const e of decodeEvents(receipt)) console.log(`${" ".repeat(13)}${C.green}↳ event ${e}${C.reset}`);
   return receipt;
@@ -126,8 +129,10 @@ async function main() {
     compliance: await ethers.getContractAt("ComplianceRegistry", dep.contracts.ComplianceRegistry.address),
   };
   ifaces = Object.values(contracts).map((c) => c.interface);
-  signers = {};
-  for (const [role, addr] of Object.entries(dep.accounts)) signers[role] = await ethers.getSigner(addr);
+  signers = await roleSigners(hre);
+  for (const [role, s] of Object.entries(signers)) {
+    if (s.address.toLowerCase() !== dep.accounts[role].toLowerCase()) throw new Error(`deployment.json is for other accounts: redeploy on ${hre.network.name}`);
+  }
 
   console.log(`${C.bold}PharmaTrace demo${C.reset}  network ${dep.network} (chain ${dep.chainId})`);
   for (const [role, addr] of Object.entries(dep.accounts)) say(role, `${addr}`);
@@ -184,6 +189,13 @@ async function main() {
   await blocked("Manufacturer", `recallBatch(#${b1})`, (c) => c.compliance.recallBatch(b1, "not my job", ethers.ZeroHash));
 
   console.log(`\n${C.bold}Done.${C.reset} ${await contracts.registry.batchCount()} batches on-chain. Open the dashboard to inspect them.`);
+  if (!isLocal(hre)) {
+    const out = path.join(__dirname, "..", "deployments", `${hre.network.name}-demo.json`);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, JSON.stringify({ network: hre.network.name, ranAt: new Date().toISOString(), transactions: txLog }, null, 2));
+    console.log(`Saved ${txLog.length} transactions to ${path.relative(process.cwd(), out)}`);
+    console.log(`Explorer: https://amoy.polygonscan.com/tx/${txLog[0].hash}`);
+  }
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
