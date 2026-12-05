@@ -1,4 +1,4 @@
-// Narrated end-to-end demo for the interim presentation.
+// Narrated end-to-end demo for the final presentation.
 // Each step is a real transaction sent by the stakeholder's own account, and the
 // script prints who acted, gas used, and the events the contracts emitted.
 //
