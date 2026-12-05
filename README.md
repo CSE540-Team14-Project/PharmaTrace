@@ -295,6 +295,34 @@ Every member owns a blockchain development task.
 | Tanay Amit Parikh | `ComplianceRegistry` contract + Hardhat test suite, access-control and security checks |
 | Yadnesh Surendra Deshpande | `RoleManager` contract + deployment scripts, Polygon Amoy deployment and gas analysis |
 
+### Contribution: Tanay Amit Parikh — `ComplianceRegistry`, test suite, access control
+
+**`ComplianceRegistry` contract** ([`contracts/ComplianceRegistry.sol`](contracts/ComplianceRegistry.sol))
+
+This is the regulator layer and the public safety check behind the QR page.
+
+- `approveBatch(batchId, reportHash)`: only the Regulator can call it. It records the approval with the hash of the inspection report on IPFS and emits `BatchApproved`. It rejects unknown batches, a second approval, a batch that is already recalled, and a batch that is already `Compromised`.
+- `recallBatch(batchId, reason, reportHash)`: only the Regulator can call it, and a reason is required. A recall is permanent. It clears any approval and calls `BatchRegistry.markRecalled()`, which freezes the batch. It emits `BatchRecalled`.
+- `verifyForConsumer(batchId)`: a free `view` call, so no wallet or gas is needed. A batch is **safe** only if it is approved, not recalled, not `Compromised` and not expired. An unknown id returns `exists = false` and does not revert, so the consumer page can show "not found" for a bad QR code.
+- Typed custom errors: `NotAuthorized`, `AlreadyApproved`, `AlreadyRecalled`, `NotApprovable(status)` and `EmptyReason`.
+
+Design choices:
+
+- **No approval for a compromised batch.** The consumer check would show it as unsafe anyway, and an approval on record would be misleading.
+- **A recall works after a batch is dispensed.** Medicine that is already with patients is exactly when a warning matters.
+- **Recall wins over approval.** A recalled batch can never be approved again, and `verifyForConsumer` checks every unsafe condition, not just one.
+
+**Hardhat test suite** ([`test/`](test/))
+
+- The suite uses a shared fixture ([`test/fixture.js`](test/fixture.js)). It deploys and wires all four contracts, grants one wallet per role, and has helpers (`register`, `registerWithRange`, `toDistributor`, and others). `loadFixture` snapshots the chain, so each test starts from the same clean state without redeploying.
+- There is one test file per contract plus an end-to-end flow test (`flow.test.js`). Together they test every custom error and event, the temperature boundaries, expiry, and recall versus breach precedence.
+- `ComplianceRegistry` has 100% statement, branch, function and line coverage.
+
+**Access-control and security checks**
+
+- Every write function is role-gated, and the tests prove that each one reverts for the wrong caller. Only a Manufacturer can register a batch. Only the current holder can ship it, and only the named recipient can accept it. Only the Oracle can post readings, and only the Regulator can grant roles, approve or recall.
+- The tests also check the rules for each batch state: a recalled batch is frozen, a late breach reading does not change a dispensed batch, and duplicate lots, self-shipping, and zero or empty inputs are rejected.
+
 ## License
 
 MIT

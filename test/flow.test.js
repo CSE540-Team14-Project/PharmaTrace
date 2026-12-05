@@ -2,7 +2,7 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
-describe("PharmaTrace draft flow", () => {
+describe("PharmaTrace end to end flow", () => {
   let roles, registry, monitor, compliance, reg, mfr, dist, pharm, oracle;
 
   beforeEach(async () => {
