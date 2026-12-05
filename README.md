@@ -291,7 +291,7 @@ Every member owns a blockchain development task.
 |---|---|
 | Shreeraj Vijay Bhamare | `BatchRegistry` contract: custody state machine, two-step transfer, module wiring; demo script |
 | Aarya Umesh Bhutkar | dApp contract integration: ethers.js/MetaMask signing, role dashboard, consumer `verifyForConsumer` page |
-| Deep Nayak | `ColdChainMonitor` contract + IoT Oracle simulator and IPFS certificate hashing |
+| Deep Nayak | `ColdChainMonitor` contract + IoT Oracle simulator and also added IPFS certificate hashing |
 | Tanay Amit Parikh | `ComplianceRegistry` contract + Hardhat test suite, access-control and security checks |
 | Yadnesh Surendra Deshpande | `RoleManager` contract + deployment scripts, Polygon Amoy deployment and gas analysis |
 
